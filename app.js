@@ -21,6 +21,9 @@
     regCategoryFilter: 'all',
     activeRegId: null,
     activeThemeId: null,
+    activeChapter: 'all',
+    groupByChapter: true,
+    collapsedChapters: new Set(),
     bookmarksOnly: false,
     cheatFilter: 'all',
     readRegs: new Set(loadJson(STORAGE_KEYS.readRegs, [])),
@@ -121,6 +124,7 @@
       .map((reg) => {
         const isRead = state.readRegs.has(reg.id);
         const qCount = QUESTIONS.filter((q) => q.regId === reg.id).length;
+        const chCount = getRegChapters(reg).length;
         return `
           <article class="reg-card ${isRead ? 'is-read' : ''}" data-reg-id="${reg.id}" tabindex="0">
             <div class="reg-card-top">
@@ -134,7 +138,7 @@
             <h3 class="reg-card-title">${escapeHtml(reg.title)}</h3>
             <p class="reg-card-desc">${escapeHtml(reg.description)}</p>
             <div class="reg-card-footer">
-              <span>${reg.themes.length} 大主題 · ${reg.clauses.length} 條重點</span>
+              <span>${chCount} 章節 · ${reg.themes.length} 主題 · ${reg.clauses.length} 條重點</span>
               <span>題庫 ${qCount} 題 · ${escapeHtml(reg.updatedDate)}</span>
             </div>
           </article>
@@ -154,27 +158,41 @@
     });
   }
 
+  function getRegChapters(reg) {
+    const seen = new Map();
+    reg.clauses.forEach((c) => {
+      const ch = c.chapter || '未分類章節';
+      seen.set(ch, (seen.get(ch) || 0) + 1);
+    });
+    return Array.from(seen.entries()).map(([name, count]) => ({ name, count }));
+  }
+
   function openRegDetail(regId, targetClauseId = null) {
     const reg = REGULATIONS.find((r) => r.id === regId);
     if (!reg) return;
 
     state.activeRegId = regId;
     state.activeThemeId = null;
+    state.activeChapter = 'all';
+    state.collapsedChapters.clear();
     state.bookmarksOnly = false;
     $('#detail-search-input').value = '';
     $('#toggle-bookmarks-only-btn').classList.remove('active');
+    $('#toggle-chapter-group-btn').classList.toggle('active', state.groupByChapter);
 
     $('#reg-grid-container').classList.add('hidden');
     $('#reg-detail-panel').classList.remove('hidden');
 
+    const chapters = getRegChapters(reg);
     $('#detail-code').textContent = reg.code;
     $('#detail-category').textContent = reg.categoryLabel;
-    $('#detail-clause-count').textContent = `${reg.themes.length} 主題 / ${reg.clauses.length} 條黑底線重點`;
+    $('#detail-clause-count').textContent = `${chapters.length} 章節 / ${reg.themes.length} 主題 / ${reg.clauses.length} 條黑底線原文`;
     $('#detail-title').textContent = reg.title;
     $('#detail-desc').textContent = reg.description;
 
     updateReadBtnState();
     renderThematicSummaries(reg);
+    renderChapterPills(reg);
     renderClausesList(reg);
 
     if (targetClauseId) {
@@ -191,9 +209,32 @@
     }
   }
 
+  function renderChapterPills(reg) {
+    const container = $('#chapter-pills');
+    const chapters = getRegChapters(reg);
+    const pillsHtml = [
+      `<button class="chapter-pill ${state.activeChapter === 'all' ? 'active' : ''}" data-chapter="all">全部章節完整保留 (${reg.clauses.length})</button>`,
+      ...chapters.map(
+        (ch) =>
+          `<button class="chapter-pill ${state.activeChapter === ch.name ? 'active' : ''}" data-chapter="${escapeHtml(ch.name)}">${escapeHtml(ch.name)} (${ch.count})</button>`
+      )
+    ].join('');
+    container.innerHTML = pillsHtml;
+
+    container.querySelectorAll('.chapter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeChapter = btn.dataset.chapter;
+        state.collapsedChapters.clear();
+        renderChapterPills(reg);
+        renderClausesList(reg);
+      });
+    });
+  }
+
   function closeRegDetail() {
     state.activeRegId = null;
     state.activeThemeId = null;
+    state.activeChapter = 'all';
     $('#reg-detail-panel').classList.add('hidden');
     $('#reg-grid-container').classList.remove('hidden');
     renderRegCards();
@@ -236,30 +277,74 @@
     });
   }
 
+  function renderClauseCard(reg, c, query, showChapterBadge) {
+    const themeObj = reg.themes.find((t) => t.id === c.themeId);
+    const bookmarked = state.bookmarks.has(c.id);
+    const chapterBadge =
+      showChapterBadge && c.chapter
+        ? `<span class="chapter-badge">${escapeHtml(c.chapter)}</span>`
+        : '';
+    return `
+      <div class="clause-item" id="clause-${c.id}">
+        <div class="clause-top">
+          <div class="clause-meta-tags">
+            ${chapterBadge}
+            <span class="code-badge">${escapeHtml(c.section)}</span>
+            <span class="cat-badge">${escapeHtml(c.page)}</span>
+            ${themeObj ? `<span class="count-badge">${escapeHtml(themeObj.title)}</span>` : ''}
+          </div>
+          <button class="bookmark-btn ${bookmarked ? 'bookmarked' : ''}" data-clause-id="${c.id}">
+            ${bookmarked ? '★ 已收藏' : '☆ 收藏'}
+          </button>
+        </div>
+        <h4 class="clause-title">${highlightText(c.title, query)}</h4>
+        <p class="clause-text">${highlightText(c.text, query)}</p>
+      </div>
+    `;
+  }
+
   function renderClausesList(reg) {
     const query = ($('#detail-search-input').value || '').trim().toLowerCase();
     const activeTheme = reg.themes.find((t) => t.id === state.activeThemeId);
+    const totalChapters = getRegChapters(reg).length;
 
     const tagEl = $('#active-theme-label');
+    const chTagEl = $('#active-chapter-label');
     const resetBtn = $('#reset-theme-filter-btn');
     if (activeTheme) {
       tagEl.textContent = `主題：${activeTheme.title}`;
       tagEl.classList.remove('hidden');
-      resetBtn.classList.remove('hidden');
     } else {
       tagEl.classList.add('hidden');
-      resetBtn.classList.add('hidden');
     }
 
+    if (state.activeChapter !== 'all') {
+      chTagEl.textContent = `章節：${state.activeChapter}`;
+      chTagEl.classList.remove('hidden');
+    } else {
+      chTagEl.classList.add('hidden');
+    }
+
+    resetBtn.classList.toggle('hidden', !activeTheme && state.activeChapter === 'all');
+
     const list = reg.clauses.filter((c) => {
+      if (state.activeChapter !== 'all' && (c.chapter || '未分類章節') !== state.activeChapter) {
+        return false;
+      }
       if (state.activeThemeId && c.themeId !== state.activeThemeId) return false;
       if (state.bookmarksOnly && !state.bookmarks.has(c.id)) return false;
       if (query) {
-        const hay = `${c.section} ${c.title} ${c.text}`.toLowerCase();
+        const hay = `${c.chapter || ''} ${c.section} ${c.title} ${c.text}`.toLowerCase();
         return hay.includes(query);
       }
       return true;
     });
+
+    $('#chapter-retention-summary').textContent =
+      `已完整收錄全規章共 ${totalChapters} 個章節、${reg.clauses.length} 條黑色底線原文（目前顯示 ${list.length} 條）`;
+
+    const toggleAllBtn = $('#toggle-all-chapters-btn');
+    toggleAllBtn.classList.toggle('hidden', !state.groupByChapter || !list.length);
 
     const container = $('#clauses-list');
     if (!list.length) {
@@ -267,28 +352,50 @@
       return;
     }
 
-    container.innerHTML = list
-      .map((c) => {
-        const themeObj = reg.themes.find((t) => t.id === c.themeId);
-        const bookmarked = state.bookmarks.has(c.id);
-        return `
-          <div class="clause-item" id="clause-${c.id}">
-            <div class="clause-top">
-              <div class="clause-meta-tags">
-                <span class="code-badge">${escapeHtml(c.section)}</span>
-                <span class="cat-badge">${escapeHtml(c.page)}</span>
-                ${themeObj ? `<span class="count-badge">${escapeHtml(themeObj.title)}</span>` : ''}
-              </div>
-              <button class="bookmark-btn ${bookmarked ? 'bookmarked' : ''}" data-clause-id="${c.id}">
-                ${bookmarked ? '★ 已收藏' : '☆ 收藏'}
+    if (state.groupByChapter) {
+      const grouped = new Map();
+      list.forEach((c) => {
+        const ch = c.chapter || '未分類章節';
+        if (!grouped.has(ch)) grouped.set(ch, []);
+        grouped.get(ch).push(c);
+      });
+
+      let idx = 0;
+      container.innerHTML = Array.from(grouped.entries())
+        .map(([chName, items]) => {
+          idx += 1;
+          const collapsed = !query && state.collapsedChapters.has(chName);
+          return `
+            <section class="chapter-group ${collapsed ? 'collapsed' : ''}" data-chapter="${escapeHtml(chName)}">
+              <button type="button" class="chapter-group-header" data-toggle-chapter="${escapeHtml(chName)}">
+                <span class="chapter-group-title">
+                  <span class="chapter-badge">章節 ${idx}</span>
+                  <span>${escapeHtml(chName)}</span>
+                </span>
+                <span class="chapter-group-meta">
+                  <span>保留 ${items.length} 條黑底線</span>
+                  <span>${collapsed ? '▸ 展開' : '▾ 收合'}</span>
+                </span>
               </button>
-            </div>
-            <h4 class="clause-title">${highlightText(c.title, query)}</h4>
-            <p class="clause-text">${highlightText(c.text, query)}</p>
-          </div>
-        `;
-      })
-      .join('');
+              <div class="chapter-clauses">
+                ${items.map((c) => renderClauseCard(reg, c, query, false)).join('')}
+              </div>
+            </section>
+          `;
+        })
+        .join('');
+
+      container.querySelectorAll('[data-toggle-chapter]').forEach((hdr) => {
+        hdr.addEventListener('click', () => {
+          const chName = hdr.dataset.toggleChapter;
+          if (state.collapsedChapters.has(chName)) state.collapsedChapters.delete(chName);
+          else state.collapsedChapters.add(chName);
+          renderClausesList(reg);
+        });
+      });
+    } else {
+      container.innerHTML = list.map((c) => renderClauseCard(reg, c, query, true)).join('');
+    }
 
     container.querySelectorAll('.bookmark-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -300,6 +407,31 @@
         renderClausesList(reg);
       });
     });
+  }
+
+  function buildRegPlainText(reg) {
+    const lines = [
+      `【${reg.title}】（代號：${reg.code}｜${reg.updatedDate}）`,
+      `說明：${reg.description}`,
+      '============================================================',
+      ''
+    ];
+    const grouped = new Map();
+    reg.clauses.forEach((c) => {
+      const ch = c.chapter || '未分類章節';
+      if (!grouped.has(ch)) grouped.set(ch, []);
+      grouped.get(ch).push(c);
+    });
+    grouped.forEach((items, chName) => {
+      lines.push(`■ ${chName}（共 ${items.length} 條黑底線原文）`);
+      lines.push('------------------------------------------------------------');
+      items.forEach((c, i) => {
+        lines.push(`${i + 1}. [${c.section} | ${c.page}] ${c.title}`);
+        lines.push(c.text);
+        lines.push('');
+      });
+    });
+    return lines.join('\n');
   }
 
   // ==================== Global Search ====================
@@ -321,7 +453,7 @@
       const hits = [];
       REGULATIONS.forEach((reg) => {
         reg.clauses.forEach((c) => {
-          const hay = `${reg.title} ${c.section} ${c.title} ${c.text}`.toLowerCase();
+          const hay = `${reg.title} ${c.chapter || ''} ${c.section} ${c.title} ${c.text}`.toLowerCase();
           if (terms.every((t) => hay.includes(t))) {
             hits.push({ reg, clause: c });
           }
@@ -879,10 +1011,12 @@
         const titleLower = c.title.toLowerCase();
         const textLower = c.text.toLowerCase();
         const sectionLower = c.section.toLowerCase();
+        const chapterLower = (c.chapter || '').toLowerCase();
         let score = 0;
 
         tokens.forEach((t) => {
           if (titleLower.includes(t)) score += 6;
+          if (chapterLower.includes(t)) score += 5;
           if (sectionLower.includes(t)) score += 4;
           if (textLower.includes(t)) score += 3;
         });
@@ -951,7 +1085,7 @@
             (h) => `
             <div class="qa-source-card" data-reg="${h.reg.id}" data-clause="${h.clause.id}">
               <div style="font-size:0.75rem;font-weight:700;color:var(--accent);">
-                ${escapeHtml(h.reg.title)} · ${escapeHtml(h.clause.section)} (${escapeHtml(h.clause.page)})
+                ${escapeHtml(h.reg.title)} · ${escapeHtml(h.clause.chapter || '')} · ${escapeHtml(h.clause.section)} (${escapeHtml(h.clause.page)})
               </div>
               <div style="font-weight:700;margin:0.18rem 0;">${escapeHtml(h.clause.title)}</div>
               <div style="font-size:0.82rem;color:var(--text-secondary);">${escapeHtml(h.clause.text)}</div>
@@ -1047,11 +1181,77 @@
 
     $('#reset-theme-filter-btn').addEventListener('click', () => {
       state.activeThemeId = null;
+      state.activeChapter = 'all';
+      state.collapsedChapters.clear();
       const reg = REGULATIONS.find((r) => r.id === state.activeRegId);
       if (reg) {
         renderThematicSummaries(reg);
+        renderChapterPills(reg);
         renderClausesList(reg);
       }
+    });
+
+    $('#toggle-chapter-group-btn').addEventListener('click', () => {
+      state.groupByChapter = !state.groupByChapter;
+      $('#toggle-chapter-group-btn').classList.toggle('active', state.groupByChapter);
+      const reg = REGULATIONS.find((r) => r.id === state.activeRegId);
+      if (reg) renderClausesList(reg);
+    });
+
+    $('#toggle-all-chapters-btn').addEventListener('click', () => {
+      const reg = REGULATIONS.find((r) => r.id === state.activeRegId);
+      if (!reg) return;
+      const chapters = getRegChapters(reg).map((ch) => ch.name);
+      const allCollapsed = chapters.every((name) => state.collapsedChapters.has(name));
+      if (allCollapsed) {
+        state.collapsedChapters.clear();
+      } else {
+        chapters.forEach((name) => state.collapsedChapters.add(name));
+      }
+      renderClausesList(reg);
+    });
+
+    $('#copy-reg-chapters-btn').addEventListener('click', async () => {
+      const reg = REGULATIONS.find((r) => r.id === state.activeRegId);
+      if (!reg) return;
+      const text = buildRegPlainText(reg);
+      const btn = $('#copy-reg-chapters-btn');
+      const prev = btn.textContent;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '✓ 已複製全章節原文！';
+      } catch {
+        btn.textContent = '⚠ 複製失敗';
+      }
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 2000);
+    });
+
+    $('#download-reg-chapters-btn').addEventListener('click', () => {
+      const reg = REGULATIONS.find((r) => r.id === state.activeRegId);
+      if (!reg) return;
+      const text = buildRegPlainText(reg);
+      const blob = new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${reg.title.replace(/\s+/g, '_')}_各章節黑底線完整保留.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     });
 
     $('#practice-mistakes-btn').addEventListener('click', () => {

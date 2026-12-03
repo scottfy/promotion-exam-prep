@@ -85,6 +85,8 @@
           <div class="detail-topbar">
             <button id="back-to-grid-btn" class="btn-secondary">← 返回規章總覽</button>
             <div class="detail-actions">
+              <button id="copy-reg-chapters-btn" class="btn-outline" title="複製本規章全部章節黑色底線原文">📋 複製全章節原文</button>
+              <button id="download-reg-chapters-btn" class="btn-outline" title="下載各章節完整保留筆記 (.txt)">⬇ 下載保留筆記</button>
               <button id="toggle-bookmarks-only-btn" class="btn-outline">★ 僅看收藏</button>
               <button id="mark-reg-read-btn" class="btn-primary">✓ 標記已讀完本規章</button>
               <button id="quick-quiz-reg-btn" class="btn-accent">📝 測驗本規章</button>
@@ -110,18 +112,25 @@
             <div id="thematic-summary-grid" class="thematic-grid"></div>
           </div>
 
-          <!-- Underlined Clauses List -->
+          <!-- Underlined Clauses List (Chapter-Preserved) -->
           <div class="clauses-section">
             <div class="clauses-toolbar">
-              <h3>
-                📖 黑色底線原文彙整
-                <span id="active-theme-label" class="theme-filter-tag hidden"></span>
-              </h3>
+              <div>
+                <h3>
+                  📖 各章節黑色底線內容完整保留
+                  <span id="active-theme-label" class="theme-filter-tag hidden"></span>
+                  <span id="active-chapter-label" class="theme-filter-tag hidden"></span>
+                </h3>
+                <p id="chapter-retention-summary" class="chapter-retention-summary"></p>
+              </div>
               <div class="clauses-filter-controls">
-                <input type="text" id="detail-search-input" placeholder="篩選本規章條文..." />
-                <button id="reset-theme-filter-btn" class="btn-small hidden">顯示全部主題</button>
+                <button id="toggle-chapter-group-btn" class="btn-small active">📚 依章節完整分區</button>
+                <button id="toggle-all-chapters-btn" class="btn-small">▾ 全部收合／展開</button>
+                <input type="text" id="detail-search-input" placeholder="篩選本規章章節或條文..." />
+                <button id="reset-theme-filter-btn" class="btn-small hidden">重置篩選（看全章節）</button>
               </div>
             </div>
+            <div id="chapter-pills" class="chapter-pills"></div>
             <div id="clauses-list" class="clauses-list"></div>
           </div>
         </div>
