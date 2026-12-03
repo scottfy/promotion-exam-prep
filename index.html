@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>晉升考試規章重點整理與模擬測驗</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-badge">PROMOTION PREP</span>
+          <div>
+            <h1>晉升考試規章重點整理與模擬測驗</h1>
+            <p class="subtitle">僅收錄各規章／教材內「黑色底線」標註重點內容</p>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <nav class="main-nav" aria-label="主要導覽">
+          <button class="nav-btn active" data-view="regulations">
+            <span>📚</span> 規章重點
+          </button>
+          <button class="nav-btn" data-view="cheatsheet">
+            <span>⚡</span> 數字／權限速查
+          </button>
+          <button class="nav-btn" data-view="quiz">
+            <span>📝</span> 模擬測驗
+          </button>
+          <button class="nav-btn" data-view="mistakes">
+            <span>🎯</span> 錯題本 <span id="mistake-count-badge" class="pill-count">0</span>
+          </button>
+        </nav>
+        <button id="qa-toggle-btn" class="qa-fab-top" title="開啟規章 Q&A 對話框">
+          <span>💬</span> Q&A 問答
+        </button>
+        <button id="theme-toggle-btn" class="icon-btn" title="切換深色／淺色模式" aria-label="切換主題">
+          🌓
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- View 1: Regulations Overview & Reader -->
+      <section id="view-regulations" class="view active">
+        <div class="hero-bar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input
+              type="text"
+              id="global-search-input"
+              placeholder="搜尋十份規章黑底線關鍵字（例如：曠職、育嬰、50公里、酒測、45天、Z-Score...）"
+            />
+            <button id="global-search-clear" class="clear-btn hidden" aria-label="清除搜尋">✕</button>
+          </div>
+          <div class="study-stats" id="study-stats-bar">
+            <span>已閱讀規章：<strong id="read-reg-count">0</strong> / 10</span>
+            <span>已收藏條文：<strong id="bookmark-count">0</strong></span>
+          </div>
+        </div>
+
+        <!-- Global Search Results (hidden when empty) -->
+        <div id="global-search-results" class="search-results-panel hidden"></div>
+
+        <!-- 10 Independent Regulation Blocks -->
+        <div id="reg-grid-container">
+          <div class="section-header">
+            <h2>規章與教材專區（共 10 份，點選獨立區塊查閱）</h2>
+            <div class="filter-pills">
+              <button class="filter-pill active" data-cat="all">全部 (10)</button>
+              <button class="filter-pill" data-cat="hr-safety">人事與安衛 (3)</button>
+              <button class="filter-pill" data-cat="ops">資材／工程／營業／成本 (5)</button>
+              <button class="filter-pill" data-cat="ai">AI 人工智慧 (2)</button>
+            </div>
+          </div>
+          <div id="reg-cards-grid" class="reg-cards-grid"></div>
+        </div>
+
+        <!-- Regulation Detail Reader (opens when clicking a block) -->
+        <div id="reg-detail-panel" class="reg-detail hidden">
+          <div class="detail-topbar">
+            <button id="back-to-grid-btn" class="btn-secondary">← 返回規章總覽</button>
+            <div class="detail-actions">
+              <button id="toggle-bookmarks-only-btn" class="btn-outline">★ 僅看收藏</button>
+              <button id="mark-reg-read-btn" class="btn-primary">✓ 標記已讀完本規章</button>
+              <button id="quick-quiz-reg-btn" class="btn-accent">📝 測驗本規章</button>
+            </div>
+          </div>
+
+          <div class="detail-header-card">
+            <div class="detail-meta-row">
+              <span id="detail-code" class="code-badge"></span>
+              <span id="detail-category" class="cat-badge"></span>
+              <span id="detail-clause-count" class="count-badge"></span>
+            </div>
+            <h2 id="detail-title"></h2>
+            <p id="detail-desc" class="detail-desc"></p>
+          </div>
+
+          <!-- Thematic Summary Tabs / Cards -->
+          <div class="thematic-summary-section">
+            <div class="section-subheader">
+              <h3>📌 主題式重點摘要</h3>
+              <span class="hint-text">點選主題可快速篩選下方對應之黑底線原文</span>
+            </div>
+            <div id="thematic-summary-grid" class="thematic-grid"></div>
+          </div>
+
+          <!-- Underlined Clauses List -->
+          <div class="clauses-section">
+            <div class="clauses-toolbar">
+              <h3>
+                📖 黑色底線原文彙整
+                <span id="active-theme-label" class="theme-filter-tag hidden"></span>
+              </h3>
+              <div class="clauses-filter-controls">
+                <input type="text" id="detail-search-input" placeholder="篩選本規章條文..." />
+                <button id="reset-theme-filter-btn" class="btn-small hidden">顯示全部主題</button>
+              </div>
+            </div>
+            <div id="clauses-list" class="clauses-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 2: High-Frequency Numbers & Authority Cheat Sheet -->
+      <section id="view-cheatsheet" class="view">
+        <div class="section-header">
+          <div>
+            <h2>⚡ 考前高頻「數字、天數、金額、核決權限」速查表</h2>
+            <p class="subtitle">彙整各規章黑底線條文中最常考的量化門檻與簽核層級</p>
+          </div>
+          <div class="filter-pills" id="cheat-filter-pills">
+            <button class="filter-pill active" data-cheat="all">全部項目</button>
+            <button class="filter-pill" data-cheat="days">時效／天數</button>
+            <button class="filter-pill" data-cheat="money">金額／罰則／比率</button>
+            <button class="filter-pill" data-cheat="auth">核決權限</button>
+            <button class="filter-pill" data-cheat="ai">AI／統計指標</button>
+          </div>
+        </div>
+        <div id="cheatsheet-grid" class="cheatsheet-grid"></div>
+      </section>
+
+      <!-- View 3: Mock Exam -->
+      <section id="view-quiz" class="view">
+        <div id="quiz-setup-panel" class="quiz-setup-card">
+          <h2>📝 模擬測驗題庫設定</h2>
+          <p class="subtitle">題庫依各規章黑底線重點命題，包含「單選題」與「複選題」</p>
+
+          <div class="setup-grid">
+            <div class="setup-group">
+              <label class="setup-label">1. 選擇測驗範圍（可複選）</label>
+              <div class="scope-actions">
+                <button type="button" id="select-all-scope" class="btn-small">全選</button>
+                <button type="button" id="clear-all-scope" class="btn-small">全不選</button>
+              </div>
+              <div id="quiz-scope-list" class="scope-checkbox-grid"></div>
+            </div>
+
+            <div class="setup-group">
+              <label class="setup-label">2. 題型選擇</label>
+              <div class="radio-card-row">
+                <label class="radio-card">
+                  <input type="radio" name="q-type" value="all" checked />
+                  <span>混合題型（單選＋複選）</span>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="q-type" value="single" />
+                  <span>僅單選題</span>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="q-type" value="multi" />
+                  <span>僅複選題</span>
+                </label>
+              </div>
+
+              <label class="setup-label mt-16">3. 測驗題數</label>
+              <div class="radio-card-row">
+                <label class="radio-card">
+                  <input type="radio" name="q-count" value="10" />
+                  <span>10 題</span>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="q-count" value="20" checked />
+                  <span>20 題</span>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="q-count" value="30" />
+                  <span>30 題</span>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="q-count" value="all" />
+                  <span>全部符合題目</span>
+                </label>
+              </div>
+
+              <label class="setup-label mt-16">4. 作答模式</label>
+              <div class="radio-card-row">
+                <label class="radio-card">
+                  <input type="radio" name="q-mode" value="practice" checked />
+                  <span>練習模式（作答後立即看解析）</span>
+                </label>
+                <label class="radio-card">
+                  <input type="radio" name="q-mode" value="exam" />
+                  <span>正式模擬（計時，交卷後統一批改）</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="setup-footer">
+            <span id="available-q-info" class="hint-text"></span>
+            <button id="start-quiz-btn" class="btn-primary btn-lg">開始測驗 →</button>
+          </div>
+        </div>
+
+        <!-- Active Quiz Runner -->
+        <div id="quiz-runner-panel" class="quiz-runner hidden">
+          <div class="quiz-hud">
+            <div class="hud-left">
+              <span id="quiz-progress-text" class="hud-badge">第 1 / 20 題</span>
+              <span id="quiz-type-badge" class="hud-type">單選題</span>
+              <span id="quiz-source-badge" class="hud-source"></span>
+            </div>
+            <div class="hud-right">
+              <span id="quiz-timer" class="hud-timer">⏱ 00:00</span>
+              <button id="quit-quiz-btn" class="btn-secondary btn-sm">結束測驗</button>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div id="quiz-progress-bar" class="progress-fill"></div>
+          </div>
+
+          <div class="question-card">
+            <div id="question-stem" class="question-stem"></div>
+            <div id="question-options" class="options-list"></div>
+
+            <div class="question-actions">
+              <button id="prev-q-btn" class="btn-secondary">← 上一題</button>
+              <button id="confirm-answer-btn" class="btn-primary hidden">確認答案</button>
+              <button id="next-q-btn" class="btn-primary">下一題 →</button>
+              <button id="submit-exam-btn" class="btn-accent hidden">交卷看成績</button>
+            </div>
+
+            <div id="question-feedback" class="feedback-box hidden"></div>
+          </div>
+
+          <!-- Question Navigator Dots -->
+          <div class="q-nav-strip">
+            <div class="q-nav-title">題號導覽</div>
+            <div id="q-nav-dots" class="q-nav-dots"></div>
+          </div>
+        </div>
+
+        <!-- Quiz Result Summary -->
+        <div id="quiz-result-panel" class="quiz-result hidden">
+          <div class="result-header-card">
+            <div class="score-circle">
+              <span id="result-score-pct">0%</span>
+              <small>正確率</small>
+            </div>
+            <div class="result-stats">
+              <h2>測驗結果總覽</h2>
+              <p id="result-summary-text"></p>
+              <div class="result-actions">
+                <button id="retry-wrong-btn" class="btn-accent">🎯 僅重測錯題</button>
+                <button id="new-quiz-btn" class="btn-primary">🔄 重新設定測驗</button>
+              </div>
+            </div>
+          </div>
+          <div id="result-breakdown" class="result-breakdown"></div>
+          <div id="result-review-list" class="review-list"></div>
+        </div>
+      </section>
+
+      <!-- View 4: Mistake Notebook -->
+      <section id="view-mistakes" class="view">
+        <div class="section-header">
+          <div>
+            <h2>🎯 個人錯題本</h2>
+            <p class="subtitle">自動記錄測驗中答錯的題目，可隨時針對弱點重測或移出錯題本</p>
+          </div>
+          <div class="detail-actions">
+            <button id="practice-mistakes-btn" class="btn-primary">📝 練習全部錯題</button>
+            <button id="clear-mistakes-btn" class="btn-outline">🗑 清空錯題本</button>
+          </div>
+        </div>
+        <div id="mistakes-list" class="mistakes-list"></div>
+      </section>
+    </main>
+
+    <!-- Q&A Chat Drawer -->
+    <aside id="qa-drawer" class="qa-drawer hidden" aria-label="規章 Q&A 對話框">
+      <div class="qa-header">
+        <div>
+          <h3>💬 規章 Q&A 智能查詢對話框</h3>
+          <p>依各規章黑底線條文即時檢索並引用出處作答</p>
+        </div>
+        <button id="qa-close-btn" class="icon-btn" aria-label="關閉 Q&A">✕</button>
+      </div>
+
+      <div class="qa-scope-bar">
+        <label for="qa-reg-filter">限定規章：</label>
+        <select id="qa-reg-filter">
+          <option value="all">全部 10 份規章</option>
+        </select>
+        <button id="qa-clear-chat-btn" class="btn-small">清除對話</button>
+      </div>
+
+      <div id="qa-messages" class="qa-messages">
+        <div class="qa-msg bot">
+          <div class="qa-bubble">
+            你好！我是晉升考試規章 Q&A 助手。<br />
+            我會直接從<strong>10 份規章的黑底線重點條文</strong>中檢索最相關的規定與頁碼出處來回答你。試試看點選下方常見問題，或直接輸入關鍵字提問！
+          </div>
+        </div>
+      </div>
+
+      <div class="qa-suggestions" id="qa-suggestions">
+        <button class="chip" data-q="曠職幾天會免職？">曠職幾天免職？</button>
+        <button class="chip" data-q="育嬰留職停薪期間與提前申請天數？">育嬰留停規定</button>
+        <button class="chip" data-q="加班時數上限與核決權限？">加班上限與核決</button>
+        <button class="chip" data-q="入廠證遺失或冒用罰多少？">入廠證罰則</button>
+        <button class="chip" data-q="超授信金額多少以上會管制？">超授信管制</button>
+        <button class="chip" data-q="費用管制基準統一預設是多少？">費用管制基準</button>
+        <button class="chip" data-q="非例行性作業的三個定義條件？">非例行性作業</button>
+        <button class="chip" data-q="監督式學習與強化學習差別？">監督vs強化學習</button>
+      </div>
+
+      <form id="qa-form" class="qa-input-bar">
+        <input
+          type="text"
+          id="qa-input"
+          placeholder="輸入問題或關鍵字，例如：調任50公里、呆帳債權憑證時效、Z分數..."
+          autocomplete="off"
+        />
+        <button type="submit" class="btn-primary">發送</button>
+      </form>
+    </aside>
+  </div>
+
+  <script src="data/regulations-part1.js"></script>
+  <script src="data/regulations-part2.js"></script>
+  <script src="data/questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
