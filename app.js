@@ -138,7 +138,7 @@
             <h3 class="reg-card-title">${escapeHtml(reg.title)}</h3>
             <p class="reg-card-desc">${escapeHtml(reg.description)}</p>
             <div class="reg-card-footer">
-              <span>${chCount} 章節 · ${reg.themes.length} 主題 · ${reg.clauses.length} 條重點</span>
+              <span>${chCount} 章 · ${reg.themes.length} 主題 · ${reg.clauses.length} 節</span>
               <span>題庫 ${qCount} 題 · ${escapeHtml(reg.updatedDate)}</span>
             </div>
           </article>
@@ -1031,6 +1031,91 @@
     return candidates.slice(0, 4);
   }
 
+  function synthesizeDirectAnswer(question, regFilter, hits) {
+    const kb = window.QA_KNOWLEDGE || [];
+    const matchedKb = kb.find(
+      (item) => (regFilter === 'all' || item.regId === regFilter) && item.test(question)
+    );
+    if (matchedKb) {
+      return {
+        title: matchedKb.title,
+        points: matchedKb.points
+      };
+    }
+
+    const tokens = tokenizeQuery(question);
+    const kpCandidates = [];
+    REGULATIONS.forEach((reg) => {
+      if (regFilter !== 'all' && reg.id !== regFilter) return;
+      reg.themes.forEach((th) => {
+        th.keyPoints.forEach((kp) => {
+          const lower = kp.toLowerCase();
+          let score = 0;
+          tokens.forEach((t) => {
+            if (lower.includes(t)) score += t.length >= 3 ? 5 : 3;
+          });
+          if (score > 0) {
+            kpCandidates.push({ text: `${kp}【${reg.title}】`, score });
+          }
+        });
+      });
+    });
+    kpCandidates.sort((a, b) => b.score - a.score);
+
+    const sentenceCandidates = [];
+    hits.forEach((h, rankIdx) => {
+      const segments = h.clause.text
+        .split(/\n|(?<=。)/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 8);
+      segments.forEach((seg) => {
+        const lower = seg.toLowerCase();
+        let score = Math.max(0, 3 - rankIdx);
+        tokens.forEach((t) => {
+          if (lower.includes(t)) score += t.length >= 3 ? 5 : 3;
+        });
+        if (score > 3) {
+          sentenceCandidates.push({
+            text: `${seg}（${h.reg.title} ${h.clause.section} ${h.clause.page}）`,
+            score
+          });
+        }
+      });
+    });
+    sentenceCandidates.sort((a, b) => b.score - a.score);
+
+    const points = [];
+    const seen = new Set();
+    const pushUnique = (str) => {
+      const key = str.slice(0, 24);
+      if (!seen.has(key) && points.length < 4) {
+        seen.add(key);
+        points.push(str);
+      }
+    };
+
+    kpCandidates.slice(0, 2).forEach((c) => pushUnique(c.text));
+    sentenceCandidates.slice(0, 4).forEach((c) => pushUnique(c.text));
+
+    if (!points.length && hits.length) {
+      const top = hits[0];
+      const firstLines = top.clause.text
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      firstLines.forEach((l) => pushUnique(`${l}（${top.reg.title} ${top.clause.page}）`));
+    }
+
+    const topHit = hits[0];
+    return {
+      title: topHit
+        ? `${topHit.reg.title} · ${topHit.clause.title}`
+        : '依規章重點整理回答',
+      points
+    };
+  }
+
   function initQADrawer() {
     const drawer = $('#qa-drawer');
     const select = $('#qa-reg-filter');
@@ -1054,7 +1139,7 @@
     $('#qa-clear-chat-btn').addEventListener('click', () => {
       $('#qa-messages').innerHTML = `
         <div class="qa-msg bot">
-          <div class="qa-bubble">已清除對話紀錄。請輸入關鍵字或點選下方提示提問！</div>
+          <div class="qa-bubble">已清除對話紀錄。請輸入問題或點選下方提示，我會直接給你重點解答！</div>
         </div>
       `;
     });
@@ -1076,10 +1161,11 @@
       if (!hits.length) {
         botDiv.innerHTML = `
           <div class="qa-bubble">
-            找不到與「${escapeHtml(q)}」直接相符的黑底線條文。建議換用具體關鍵字（例如：<strong>曠職、50公里、預告期、酒測、超授信、Z分數</strong>）或切換「限定規章」為全部。
+            找不到與「${escapeHtml(q)}」直接相符的規章內容。建議換用具體關鍵字（例如：<strong>曠職、50公里、預告期、酒測、超授信、Z分數</strong>）或將上方「限定規章」切換為全部。
           </div>
         `;
       } else {
+        const answer = synthesizeDirectAnswer(q, select.value, hits);
         const cardsHtml = hits
           .map(
             (h) => `
@@ -1088,7 +1174,7 @@
                 ${escapeHtml(h.reg.title)} · ${escapeHtml(h.clause.chapter || '')} · ${escapeHtml(h.clause.section)} (${escapeHtml(h.clause.page)})
               </div>
               <div style="font-weight:700;margin:0.18rem 0;">${escapeHtml(h.clause.title)}</div>
-              <div style="font-size:0.82rem;color:var(--text-secondary);">${escapeHtml(h.clause.text)}</div>
+              <div style="font-size:0.82rem;color:var(--text-secondary);white-space:pre-line;">${escapeHtml(h.clause.text)}</div>
             </div>
           `
           )
@@ -1096,13 +1182,42 @@
 
         botDiv.innerHTML = `
           <div class="qa-bubble">
-            依各規章黑底線條文，為你整理最相關的 ${hits.length} 筆規定（點擊卡片可直接跳轉原條文）：
-            ${cardsHtml}
+            <div class="qa-direct-title">🎯 ${escapeHtml(answer.title)}</div>
+            <ul class="qa-direct-list">
+              ${answer.points.map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}
+            </ul>
+            <div class="qa-ref-prompt">
+              <span>📄 如需核對完整規定，是否要參閱答案原文？</span>
+              <button type="button" class="qa-reveal-btn" data-count="${hits.length}">
+                📖 參閱答案原文（${hits.length} 筆） ▾
+              </button>
+            </div>
+            <div class="qa-sources-panel hidden">
+              <div class="qa-sources-hint">點擊任一條文卡片可直接跳轉至該規章章節位置：</div>
+              ${cardsHtml}
+            </div>
           </div>
         `;
       }
 
       msgs.appendChild(botDiv);
+      const revealBtn = botDiv.querySelector('.qa-reveal-btn');
+      const sourcesPanel = botDiv.querySelector('.qa-sources-panel');
+      if (revealBtn && sourcesPanel) {
+        revealBtn.addEventListener('click', () => {
+          const isHidden = sourcesPanel.classList.toggle('hidden');
+          const cnt = revealBtn.dataset.count;
+          revealBtn.textContent = isHidden
+            ? `📖 參閱答案原文（${cnt} 筆） ▾`
+            : '📖 收合答案原文 ▴';
+          if (!isHidden) {
+            setTimeout(() => {
+              botDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 50);
+          }
+        });
+      }
+
       botDiv.querySelectorAll('.qa-source-card').forEach((card) => {
         card.addEventListener('click', () => {
           switchView('regulations');
