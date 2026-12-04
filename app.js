@@ -112,6 +112,35 @@
     $('#mistake-count-badge').textContent = String(state.mistakes.size);
   }
 
+  function renderBulletItemsHtml(desc) {
+    return String(desc || '')
+      .split('\n')
+      .map((line) => line.replace(/^[•·\-]\s*/, '').trim())
+      .filter(Boolean)
+      .map(
+        (item) =>
+          `<li class="hanging-item"><span class="hanging-dot" aria-hidden="true">•</span><span class="hanging-text">${escapeHtml(item)}</span></li>`
+      )
+      .join('');
+  }
+
+  function formatClauseLinesHtml(text, query) {
+    const markerRe =
+      /^(\(\d+\)(?:~\(\d+\))?|[（(][一二三四五六七八九十]+[）)]|[A-Za-z]\.|[一二三四五六七八九十]+[、.]|\d+(?:-\d+)?\.|•)\s*(.*)$/;
+    return String(text || '')
+      .split('\n')
+      .map((raw) => raw.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const m = line.match(markerRe);
+        if (m && m[2]) {
+          return `<div class="clause-line"><span class="clause-marker">${highlightText(m[1], query)}</span><span class="clause-body">${highlightText(m[2], query)}</span></div>`;
+        }
+        return `<div class="clause-line"><span class="clause-body">${highlightText(line, query)}</span></div>`;
+      })
+      .join('');
+  }
+
   // ==================== View 1: Regulations ====================
   function renderRegCards() {
     const grid = $('#reg-cards-grid');
@@ -136,7 +165,7 @@
               </div>
             </div>
             <h3 class="reg-card-title">${escapeHtml(reg.title)}</h3>
-            <p class="reg-card-desc">${escapeHtml(reg.description)}</p>
+            <ul class="reg-card-desc">${renderBulletItemsHtml(reg.description)}</ul>
             <div class="reg-card-footer">
               <span>${chCount} 章 · ${reg.themes.length} 主題 · ${reg.clauses.length} 節</span>
               <span>題庫 ${qCount} 題 · ${escapeHtml(reg.updatedDate)}</span>
@@ -188,7 +217,7 @@
     $('#detail-category').textContent = reg.categoryLabel;
     $('#detail-clause-count').textContent = `${chapters.length} 章節 / ${reg.themes.length} 主題 / ${reg.clauses.length} 條黑底線原文`;
     $('#detail-title').textContent = reg.title;
-    $('#detail-desc').textContent = reg.description;
+    $('#detail-desc').innerHTML = renderBulletItemsHtml(reg.description);
 
     updateReadBtnState();
     renderThematicSummaries(reg);
@@ -298,7 +327,7 @@
           </button>
         </div>
         <h4 class="clause-title">${highlightText(c.title, query)}</h4>
-        <p class="clause-text">${highlightText(c.text, query)}</p>
+        <div class="clause-text">${formatClauseLinesHtml(c.text, query)}</div>
       </div>
     `;
   }

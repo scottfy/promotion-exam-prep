@@ -555,11 +555,33 @@ select:focus {
 
 .reg-card-desc {
   margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
   font-size: 0.85rem;
-  line-height: 1.58;
-  white-space: pre-line;
+  line-height: 1.52;
   color: var(--text-secondary);
   flex: 1;
+}
+
+.hanging-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.42rem;
+}
+
+.hanging-dot {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-weight: 700;
+  user-select: none;
+}
+
+.hanging-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .reg-card-footer {
@@ -611,10 +633,16 @@ select:focus {
   font-size: 1.38rem;
 }
 
-.detail-desc {
-  margin: 0.25rem 0 0;
+.detail-desc-list {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.3rem 1.25rem;
   color: var(--text-secondary);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
 }
 
 .thematic-summary-section {
@@ -835,10 +863,31 @@ select:focus {
 
 .clause-text {
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
   font-size: 0.93rem;
-  line-height: 1.75;
-  white-space: pre-line;
+  line-height: 1.72;
   color: var(--text-primary);
+}
+
+.clause-line {
+  display: flex;
+  align-items: baseline;
+}
+
+.clause-marker {
+  flex-shrink: 0;
+  margin-right: 0.32rem;
+  text-decoration: underline;
+  text-decoration-color: var(--underline-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.clause-body {
+  flex: 1;
+  min-width: 0;
   text-decoration: underline;
   text-decoration-color: var(--underline-ink);
   text-decoration-thickness: 1.5px;
@@ -1367,10 +1416,12 @@ select:focus {
 .qa-direct-list {
   margin: 0;
   padding-left: 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.32rem;
+  list-style: disc outside;
   line-height: 1.55;
+}
+
+.qa-direct-list li + li {
+  margin-top: 0.32rem;
 }
 
 .qa-ref-prompt {
